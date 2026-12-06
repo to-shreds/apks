@@ -6,9 +6,9 @@ Use APK Shelf on Fire TV to download APKs from this repository and its [publishe
 - **Larger APKs:** Attach the `.apk` to the published **Apk library** Release (up to 2 GiB per asset).
 - On Fire TV, select **Refresh** in APK Shelf to see newly uploaded files.
 
-**Latest APK Shelf: [1.0.4](APK-Shelf-1.0.4.apk)**. You can select it in your currently installed APK Shelf and confirm the Android update, without uninstalling the app. [Direct APK download](https://raw.githubusercontent.com/to-shreds/apks/main/APK-Shelf-1.0.4.apk).
+**Latest APK Shelf: [1.1.1](APK-Shelf-1.1.1.apk)**. Refresh the existing APK Shelf and select the new APK to install over the previous version. [Direct APK download](https://raw.githubusercontent.com/to-shreds/apks/main/APK-Shelf-1.1.1.apk).
 
-Version 1.0.4 adds **Installed apps**, a local list of system and user applications with search, filters, favorites, app info, user-app uninstall through Android's confirmation screen, and a **Hide in Shelf only** option. It also displays reversible ADB disable/enable commands for system apps, but does **not** execute those commands or remove apps from Amazon's home screen. More details: [APK Shelf source and instructions](https://github.com/to-shreds/torbox-web-player/tree/native-updates/native/apk-shelf).
+Version 1.1.1 adds a compact Apps, Updates and per-app virtual Archive view, publication dates, installed versions, update prompts, optional periodic checks, search, sorting, device compatibility, release details and sequential user-confirmed updates. The prior APKs remain available in the catalog. The original signing certificate is unchanged.
 
 This GitHub repository and its Release assets are public. Only upload APKs you are authorized to distribute.
 
@@ -21,3 +21,7 @@ Refresh APK Shelf. Install only the appropriate APK:
 
 Each APK contains the native N64 engine and browser fallback. No separate engine APK, additional installer prompt, or companion app is required. Native local play requires supported ARM hardware and GLES3; existing browser functionality remains available on supported devices. Prior previews have been retained in [the archive](archive/arcade-native-previews), outside the APK Shelf root. These are side-by-side previews with a separate signing identity; keep existing installations and their saves. [Source and build](.build/arcade-native/bundled/).
 
+
+## Publishing APKs
+
+Keep standalone APKs in the root or published Releases. The metadata catalog is refreshed automatically on changes and periodically; it is built from actual signed APKs and verified asset digests. Never rename or move APKs solely to organize versions. For a new APK Shelf release, preserve the original signing certificate and package ID, increment versionCode, and publish the tested signed APK in this root so existing installations discover it without any sideloading step.
