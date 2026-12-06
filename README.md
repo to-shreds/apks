@@ -17,7 +17,7 @@ This GitHub repository and its Release assets are public. Only upload APKs you a
 Refresh APK Shelf. Install only the appropriate APK:
 
 - [Arcade Android 2.6.1 native preview](Arcade-Android-2.6.1-native-preview.apk), phones and tablets.
-- [Arcade TV 1.2.1 native preview](Arcade-TV-1.2.1-native-preview.apk), Fire TV.
+- [Arcade TV 1.2.2 native preview](Arcade-TV-1.2.2-native-preview.apk), Fire TV.
 
 Each APK contains the native N64 engine and browser fallback. No separate engine APK, additional installer prompt, or companion app is required. Native local play requires supported ARM hardware and GLES3; existing browser functionality remains available on supported devices. Prior previews have been retained in [the archive](archive/arcade-native-previews), outside the APK Shelf root. These are side-by-side previews with a separate signing identity; keep existing installations and their saves. [Source and build](.build/arcade-native/bundled/).
 
