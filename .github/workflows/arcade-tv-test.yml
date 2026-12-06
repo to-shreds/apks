@@ -1,0 +1,54 @@
+name: Build Arcade TV controller test
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/arcade-tv-test.yml'
+      - '.build/arcade-tv/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: arcade-tv-test
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Compile and run native state tests
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          bash .build/arcade-tv/build.sh
+      - name: Sign and verify disposable test APK
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Arcade TV Test"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/test.jks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out Arcade-TV-1.0.0-test.apk .build/arcade-tv/build/aligned.apk
+          "$bt/apksigner" verify --verbose --print-certs Arcade-TV-1.0.0-test.apk
+          "$bt/aapt" dump badging Arcade-TV-1.0.0-test.apk | tee "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='app.familyarcade.tv' versionCode='1' versionName='1.0.0'" "$RUNNER_TEMP/badging.txt"
+          grep -q "leanback-launchable-activity" "$RUNNER_TEMP/badging.txt"
+          unzip -t Arcade-TV-1.0.0-test.apk
+          sha256sum Arcade-TV-1.0.0-test.apk > Arcade-TV-1.0.0-test.apk.sha256
+          sha256sum -c Arcade-TV-1.0.0-test.apk.sha256
+      - name: Publish exact verified test APK in APK Shelf root
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Arcade-TV-1.0.0-test.apk Arcade-TV-1.0.0-test.apk.sha256
+          git diff --cached --quiet && exit 0
+          git commit -m 'Publish verified Arcade TV 1.0.0 controller test APK'
+          git pull --rebase origin main
+          git push origin HEAD:main
