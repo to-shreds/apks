@@ -45,7 +45,7 @@ def product_family(package):
         return "torbox-tv", "TorBox TV"
     if package in {"com.familyarcade.platform.hybrid", "com.familyarcade.platform.nativepreview"}:
         return "arcade-android", "Arcade Android"
-    if package in {"app.familyarcade.tv", "app.familyarcade.tv.hybrid", "app.familyarcade.tv.nativepreview"}:
+    if package in {"app.familyarcade.tv", "app.familyarcade.tv.hybrid", "app.familyarcade.tv.nativepreview", "app.familyarcade.tv.hybridnav"}:
         return "arcade-tv", "Arcade TV"
     return "", ""
 
@@ -58,7 +58,7 @@ def annotate(entries):
 def git_metadata(path):
     # For an archived rename, follow it back to the last content change,
     # rather than incorrectly treating the move as a new publication.
-    data = run("git", "log", "--follow", "--diff-filter=AM", "-1", "--format=%cI%n%s", "--", path)
+    data = run("git", "log", "--follow", "--find-renames=100%", "--diff-filter=AM", "-1", "--format=%cI%n%s", "--", path)
     if not data:
         data = run("git", "log", "-1", "--format=%cI%n%s", "--", path)
     return data.split("\n", 1)
