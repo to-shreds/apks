@@ -1,0 +1,159 @@
+name: Arcade native hybrid preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/arcade-native-preview.yml', '.build/arcade-native/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: arcade-native-preview
+  cancel-in-progress: false
+jobs:
+  wrappers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: to-shreds/arcade
+          ref: a4403db92a9cb6b892b02c19d469854d2b477a0e
+          path: phone-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Compile both existing wrappers with exactly the same native bridge
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          mkdir -p unsigned
+          python3 .build/arcade-native/patch-wrappers.py phone-source/android-wrapper .build/arcade-tv
+          bash .build/arcade-native/build-phone.sh phone-source/android-wrapper "$PWD/unsigned/Arcade-Android-2.6.0-native-preview.apk"
+          bash .build/arcade-tv/build.sh
+          cp .build/arcade-tv/build/aligned.apk unsigned/Arcade-TV-1.1.0-native-preview.apk
+          echo "PASS both wrapper Java builds"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcade-native-unsigned-wrappers
+          path: unsigned/
+          if-no-files-found: error
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: libretro/mupen64plus-libretro-nx
+          ref: 8623e490a8773fcb6c10f424cebbdb0ac44e88ea
+          submodules: recursive
+          path: core-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compile real ARM32 and ARM64 Mupen64Plus-Next native core
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          cd core-source
+          "$ndk/ndk-build" -j2 NDK_PROJECT_PATH="$PWD" APP_BUILD_SCRIPT="$PWD/libretro/jni/Android.mk" NDK_APPLICATION_MK="$PWD/libretro/jni/Application.mk" NDK_OUT="$RUNNER_TEMP/core-obj" NDK_LIBS_OUT="$RUNNER_TEMP/core-libs" APP_ABI="armeabi-v7a arm64-v8a" APP_PLATFORM=android-23 GLES3=1
+          cd ..
+          for abi in armeabi-v7a arm64-v8a; do
+            lib="$RUNNER_TEMP/core-libs/$abi/libretro.so"
+            test -s "$lib"
+            mkdir -p ".build/arcade-native/engine/app/src/main/jniLibs/$abi"
+            cp "$lib" ".build/arcade-native/engine/app/src/main/jniLibs/$abi/libmupen64plus_next_libretro_android.so"
+            "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$lib"
+            "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" --dynamic --defined-only "$lib" > "$RUNNER_TEMP/$abi-symbols"
+            grep -q ' retro_run$' "$RUNNER_TEMP/$abi-symbols"
+            grep -q ' retro_load_game$' "$RUNNER_TEMP/$abi-symbols"
+          done
+          git -C core-source rev-parse HEAD > "$RUNNER_TEMP/core-revision.txt"
+          git -C core-source submodule status --recursive >> "$RUNNER_TEMP/core-revision.txt"
+      - name: Build GPL native engine application
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine=.build/arcade-native/engine
+          mkdir -p "$engine/app/src/main/assets/licenses"
+          cp "$engine/LICENSE-NOTICE.md" "$engine/app/src/main/assets/licenses/"
+          cp "$RUNNER_TEMP/core-revision.txt" "$engine/app/src/main/assets/licenses/"
+          find core-source -maxdepth 1 -iname '*license*' -type f -exec cp {} "$engine/app/src/main/assets/licenses/" \;
+          curl --fail --silent --show-error --retry 2 'https://raw.githubusercontent.com/Swordfish90/LibretroDroid/0.13.2/LICENSE' > "$engine/app/src/main/assets/licenses/LibretroDroid-GPL.txt"
+          (cd "$engine" && gradle --no-daemon --console=plain assembleRelease)
+          mkdir -p unsigned-engine
+          cp "$engine/app/build/outputs/apk/release/app-release-unsigned.apk" unsigned-engine/Arcade-Native-Engine-0.1.0-preview.apk
+          apk=unsigned-engine/Arcade-Native-Engine-0.1.0-preview.apk
+          for abi in armeabi-v7a arm64-v8a; do
+            unzip -l "$apk" | grep "lib/$abi/libmupen64plus_next_libretro_android.so"
+            unzip -l "$apk" | grep "lib/$abi/liblibretrodroid.so"
+          done
+          cp "$RUNNER_TEMP/core-revision.txt" unsigned-engine/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcade-native-unsigned-engine
+          path: unsigned-engine/
+          if-no-files-found: error
+  publish:
+    needs: [wrappers, engine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: actions/download-artifact@v4
+        with:
+          name: arcade-native-unsigned-wrappers
+          path: unsigned/
+      - uses: actions/download-artifact@v4
+        with:
+          name: arcade-native-unsigned-engine
+          path: unsigned/
+      - name: Sign and verify all three side-by-side previews
+        run: |
+          set -euo pipefail
+          sdkmanager 'build-tools;35.0.0'
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/preview.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Arcade Native Preview'
+          for input in unsigned/*.apk; do
+            name="$(basename "$input")"
+            test ! -e "$name" || { echo 'Published preview must never be overwritten with another signer'; exit 1; }
+            "$bt/zipalign" -f -p 4 "$input" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" sign --ks "$RUNNER_TEMP/preview.jks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$name" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" verify --verbose --print-certs "$name"
+            "$bt/aapt" dump badging "$name" | tee "$RUNNER_TEMP/$name.badging"
+            unzip -t "$name" >/dev/null
+            sha256sum "$name" > "$name.sha256"
+            sha256sum -c "$name.sha256"
+          done
+          grep -q "package: name='com.familyarcade.platform.nativepreview'" "$RUNNER_TEMP/Arcade-Android-2.6.0-native-preview.apk.badging"
+          grep -q "package: name='app.familyarcade.tv.nativepreview'" "$RUNNER_TEMP/Arcade-TV-1.1.0-native-preview.apk.badging"
+          grep -q "leanback-launchable-activity" "$RUNNER_TEMP/Arcade-TV-1.1.0-native-preview.apk.badging"
+          grep -q "package: name='app.familyarcade.nativeengine'" "$RUNNER_TEMP/Arcade-Native-Engine-0.1.0-preview.apk.badging"
+          grep -q "native-code: 'arm64-v8a' 'armeabi-v7a'" "$RUNNER_TEMP/Arcade-Native-Engine-0.1.0-preview.apk.badging"
+          cp unsigned/core-revision.txt Arcade-Native-Engine-0.1.0-preview-core-source.txt
+      - name: Publish all verified preview APKs to APK Shelf
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Arcade-Android-2.6.0-native-preview.apk* Arcade-TV-1.1.0-native-preview.apk* Arcade-Native-Engine-0.1.0-preview.apk* Arcade-Native-Engine-0.1.0-preview-core-source.txt
+          git commit -m 'Publish verified Arcade native hybrid preview APKs'
+          git pull --rebase origin main
+          git push origin HEAD:main
