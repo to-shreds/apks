@@ -1,0 +1,120 @@
+name: Arcade TV native Mario Kart repair
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/arcade-tv-native-fix.yml', '.build/arcade-native/tv-performance/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: arcade-tv-native-fix
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: to-shreds/arcade
+          ref: a4403db92a9cb6b892b02c19d469854d2b477a0e
+          path: phone-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compile exact pinned core with upstream GLideN64 fix
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          git init "$RUNNER_TEMP/core-source"
+          git -C "$RUNNER_TEMP/core-source" remote add origin https://github.com/libretro/mupen64plus-libretro-nx.git
+          git -C "$RUNNER_TEMP/core-source" -c submodule.recurse=false fetch --depth=1 origin 8623e490a8773fcb6c10f424cebbdb0ac44e88ea
+          git -C "$RUNNER_TEMP/core-source" -c submodule.recurse=false checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/core-source" rev-parse HEAD)" = 8623e490a8773fcb6c10f424cebbdb0ac44e88ea
+          python3 .build/arcade-native/tv-performance/patch-core.py "$RUNNER_TEMP/core-source"
+          git -C "$RUNNER_TEMP/core-source" diff --check
+          git -C "$RUNNER_TEMP/core-source" diff --stat
+          cd "$RUNNER_TEMP/core-source"
+          "$ndk/ndk-build" -j4 NDK_PROJECT_PATH="$PWD" APP_BUILD_SCRIPT="$PWD/libretro/jni/Android.mk" NDK_APPLICATION_MK="$PWD/libretro/jni/Application.mk" NDK_OUT="$RUNNER_TEMP/core-obj" NDK_LIBS_OUT="$RUNNER_TEMP/core-libs" APP_ABI="armeabi-v7a arm64-v8a" APP_PLATFORM=android-23 APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true GLES3=1
+          for abi in armeabi-v7a arm64-v8a; do
+            lib="$RUNNER_TEMP/core-libs/$abi/libretro.so"
+            "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" --dynamic --defined-only "$lib" > "$RUNNER_TEMP/$abi-symbols"
+            grep -q ' retro_run$' "$RUNNER_TEMP/$abi-symbols"
+            grep -q ' retro_load_game$' "$RUNNER_TEMP/$abi-symbols"
+          done
+      - name: Build one self-contained TV APK with original navigation
+        run: |
+          set -euo pipefail
+          echo '870decd3f4153cf0984e708a7bcbe26b7a03339dd251615a913fcd0f1aa07a43  Arcade-TV-1.2.1-native-preview.apk' | sha256sum -c -
+          test ! -e Arcade-TV-1.2.2-native-preview.apk
+          python3 .build/arcade-native/bundled/prepare.py phone-source/android-wrapper .build/arcade-tv archive/arcade-native-previews/Arcade-Native-Engine-0.1.0-preview.apk "$RUNNER_TEMP/core-libs" "$RUNNER_TEMP/bundled"
+          python3 .build/arcade-native/tv-navigation/patch.py "$RUNNER_TEMP/bundled"
+          python3 .build/arcade-native/tv-performance/patch-tv.py "$RUNNER_TEMP/bundled"
+          cd "$RUNNER_TEMP/bundled"
+          gradle --no-daemon --console=plain :tv:assembleRelease
+      - name: Sign and verify candidate
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Arcade TV Native Repair Preview"
+          mkdir final
+          name=Arcade-TV-1.2.2-native-preview.apk
+          "$bt/zipalign" -f -P 16 4 "$RUNNER_TEMP/bundled/tv/build/outputs/apk/release/tv-release-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/test.jks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "final/$name" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" verify --verbose --print-certs "final/$name"
+          "$bt/zipalign" -c -P 16 4 "final/$name"
+          "$bt/aapt" dump badging "final/$name" | tee "$RUNNER_TEMP/badging"
+          grep -q "package: name='app.familyarcade.tv.hybridfix' versionCode='5'" "$RUNNER_TEMP/badging"
+          grep -q "leanback-launchable-activity" "$RUNNER_TEMP/badging"
+          python3 - <<'PY'
+          import zipfile,pathlib,os,struct
+          core=pathlib.Path(os.environ['RUNNER_TEMP'])/'core-libs'
+          with zipfile.ZipFile('Arcade-TV-1.2.1-native-preview.apk') as old,zipfile.ZipFile('final/Arcade-TV-1.2.2-native-preview.apk') as new:
+              assert new.testzip() is None
+              for abi in ('armeabi-v7a','arm64-v8a'):
+                  stem=f'lib/{abi}/'
+                  assert new.read(stem+'liblibretrodroid.so')==old.read(stem+'liblibretrodroid.so')
+                  data=new.read(stem+'libmupen64plus_next_libretro_android.so')
+                  assert data==(core/abi/'libretro.so').read_bytes()
+                  assert data!=old.read(stem+'libmupen64plus_next_libretro_android.so')
+                  assert data[:4]==b'\x7fELF'
+                  assert struct.unpack_from('<H',data,18)[0]==(183 if abi=='arm64-v8a' else 40)
+              assert old.read('assets/tv-nav.js')==new.read('assets/tv-nav.js')
+              assert not any(n.endswith('.apk') for n in new.namelist())
+          print('PASS patched core on both ABIs, original engine and TV navigation retained')
+          PY
+          (cd final; sha256sum "$name" > "$name.sha256"; sha256sum -c "$name.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arcade-TV-native-repair-verified
+          path: final/
+          if-no-files-found: error
+      - name: Publish verified preview; retain previous build
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cp final/* .
+          git mv Arcade-TV-1.2.1-native-preview.apk archive/arcade-native-previews/
+          git mv Arcade-TV-1.2.1-native-preview.apk.sha256 archive/arcade-native-previews/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('README.md')
+          s=p.read_text().replace('Arcade TV 1.2.1 native preview','Arcade TV 1.2.2 native preview').replace('Arcade-TV-1.2.1-native-preview.apk','Arcade-TV-1.2.2-native-preview.apk')
+          p.write_text(s)
+          PY
+          git add Arcade-TV-1.2.2-native-preview.apk* README.md
+          git commit -m 'Publish native Mario Kart graphics and save-thread repair preview'
+          git pull --rebase origin main
+          git push origin HEAD:main
