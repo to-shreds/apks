@@ -18,6 +18,24 @@
       "versionCode": 5,
       "versionName": "1.0.4"
     },
+    "blob:APK-Shelf-1.1.1.apk:7eb97cff23f3d1a931fc2c10673b6aac939f52cc": {
+      "abis": [],
+      "archive": false,
+      "blob": "7eb97cff23f3d1a931fc2c10673b6aac939f52cc",
+      "label": "APK Shelf",
+      "minSdk": 22,
+      "name": "APK-Shelf-1.1.1.apk",
+      "notes": "Publish verified APK Shelf 1.1.1 in existing Shelf distribution root",
+      "package": "app.apkshelf.firetv",
+      "path": "APK-Shelf-1.1.1.apk",
+      "published": "2026-12-06T12:14:57-05:00",
+      "sha256": "7a76d1d4a22d77224f2356059a04fdb3ef362b5f29bb0a5eb9526d817492d2e2",
+      "signer": "fac7d2295ccb67ad1b9c0a8748c271d5eccd829ac0d17bf4ee10e63fb556cb14",
+      "size": 74283,
+      "target": "any",
+      "versionCode": 7,
+      "versionName": "1.1.1"
+    },
     "blob:Arcade-Android-2.6.1-native-preview.apk:2c880c32f38e0fc32dc7ac1ec5a4cbf4edf2e47b": {
       "abis": [
         "arm64-v8a",
