@@ -1,0 +1,113 @@
+name: Arcade Fire TV navigation repair
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/arcade-tv-nav.yml', '.build/arcade-native/tv-navigation/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: arcade-tv-nav
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: to-shreds/arcade
+          ref: a4403db92a9cb6b892b02c19d469854d2b477a0e
+          path: phone-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exercise actual browser focus and scroll behavior at three TV viewport sizes
+        run: |
+          set -euo pipefail
+          cd phone-source
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          cp "$GITHUB_WORKSPACE/.build/arcade-native/tv-navigation/nav.test.mjs" tv-nav.test.mjs
+          node tv-nav.test.mjs "$GITHUB_WORKSPACE/.build/arcade-native/tv-navigation/tv-nav.js"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Reuse exact previously verified native core bytes
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          echo 'c1ac1dfe90259712abdaaf151e14a8d1e1c3209fb61fe062d3a04986beb6f929  Arcade-TV-1.2.0-native-preview.apk' | sha256sum -c -
+          test ! -e Arcade-TV-1.2.1-native-preview.apk
+          for abi in armeabi-v7a arm64-v8a; do
+            mkdir -p "$RUNNER_TEMP/core-libs/$abi"
+            unzip -p Arcade-TV-1.2.0-native-preview.apk "lib/$abi/libmupen64plus_next_libretro_android.so" > "$RUNNER_TEMP/core-libs/$abi/libretro.so"
+            test -s "$RUNNER_TEMP/core-libs/$abi/libretro.so"
+          done
+      - name: Build TV APK with spatial navigation and original engine
+        run: |
+          set -euo pipefail
+          python3 .build/arcade-native/bundled/prepare.py phone-source/android-wrapper .build/arcade-tv archive/arcade-native-previews/Arcade-Native-Engine-0.1.0-preview.apk "$RUNNER_TEMP/core-libs" "$RUNNER_TEMP/bundled"
+          python3 .build/arcade-native/tv-navigation/patch.py "$RUNNER_TEMP/bundled"
+          cd "$RUNNER_TEMP/bundled"
+          gradle --no-daemon --console=plain :tv:assembleRelease
+      - name: Sign and verify TV APK and retained native libraries
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Arcade TV Navigation Preview"
+          mkdir final
+          name=Arcade-TV-1.2.1-native-preview.apk
+          "$bt/zipalign" -f -P 16 4 "$RUNNER_TEMP/bundled/tv/build/outputs/apk/release/tv-release-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/test.jks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "final/$name" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" verify --verbose --print-certs "final/$name"
+          "$bt/zipalign" -c -P 16 4 "final/$name"
+          "$bt/aapt" dump badging "final/$name" | tee "$RUNNER_TEMP/badging"
+          grep -q "package: name='app.familyarcade.tv.hybridnav' versionCode='4'" "$RUNNER_TEMP/badging"
+          grep -q "leanback-launchable-activity" "$RUNNER_TEMP/badging"
+          python3 - <<'PY'
+          import zipfile,hashlib,pathlib
+          with zipfile.ZipFile('Arcade-TV-1.2.0-native-preview.apk') as old,zipfile.ZipFile('final/Arcade-TV-1.2.1-native-preview.apk') as new:
+              assert new.testzip() is None
+              for abi in ('armeabi-v7a','arm64-v8a'):
+                  for lib in ('libmupen64plus_next_libretro_android.so','liblibretrodroid.so'):
+                      name=f'lib/{abi}/{lib}'
+                      assert old.read(name)==new.read(name),name
+              assert new.read('assets/tv-nav.js')==pathlib.Path('.build/arcade-native/tv-navigation/tv-nav.js').read_bytes()
+              assert not any(n.endswith('.apk') for n in new.namelist())
+          print('PASS same native core and engine, bundled navigation script, APK integrity')
+          PY
+          (cd final; sha256sum "$name" > "$name.sha256"; sha256sum -c "$name.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arcade-TV-nav-verified
+          path: final/
+          if-no-files-found: error
+      - name: Publish the verified TV installer and archive the previous TV preview
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cp final/* .
+          git mv Arcade-TV-1.2.0-native-preview.apk archive/arcade-native-previews/
+          git mv Arcade-TV-1.2.0-native-preview.apk.sha256 archive/arcade-native-previews/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('README.md')
+          s=p.read_text().replace('Arcade TV 1.2.0 native preview','Arcade TV 1.2.1 native preview').replace('Arcade-TV-1.2.0-native-preview.apk','Arcade-TV-1.2.1-native-preview.apk')
+          p.write_text(s)
+          PY
+          git add Arcade-TV-1.2.1-native-preview.apk* README.md
+          git commit -m 'Publish TV D-pad focus and scrolling repair'
+          git pull --rebase origin main
+          git push origin HEAD:main
