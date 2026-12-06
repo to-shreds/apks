@@ -1,0 +1,9 @@
+# Arcade TV 1.0.0
+
+Separate Fire TV WebView app (app.familyarcade.tv), online-first, fixed landscape, loads the current hosted Arcade. Does not replace the Android phone wrapper, TorBox TV or APK Shelf. No ROMs or user credentials bundled. No local archive updater; ordinary site updates are loaded from the existing hosted Arcade and its service worker.
+
+Pair the 8BitDo Pro 2 controllers in Fire TV settings using a mode that Fire OS recognizes as an Android gamepad. Android HID input is normalized into independent standard Gamepad API snapshots for up to four controllers in the existing Emulator City screen. Use its controller menu to assign players and remap buttons; press a button on each to auto-assign. Android/Fire OS firmware and individual controller modes may differ. The remote Menu opens native options, controller diagnostics, refresh and Home.
+
+Auto uses a visible cursor on non-Emulator City pages: D-pad or left stick to move, A to tap/hold/drag, B to go back. Fire remote D-pad and center also move/click the cursor, including in Emulator City. Choose Pointer explicitly for awkward web menus, or Keyboard for games supporting arrows and Z/X/A/S (not universal game support). In Emulator City Auto, full independent gamepads and both sticks/triggers are delivered to the existing controller hub; the wrapper does not also synthesize keyboard input. Select+Start opens the existing Emulator City menu. Fire remote Menu always opens wrapper controls. Pairing and permission prompts are OS-managed. Physical controller/Firestick validation is required; performance depends on Fire OS WebView and hardware.
+
+Build with JDK 17, Android SDK 35, build-tools 35.0.0: bash build.sh. Sign only with the dedicated privately retained release key. Keep signing materials out of this public repo.
