@@ -1,0 +1,120 @@
+name: Arcade one-install native APKs
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/arcade-native-bundled.yml', '.build/arcade-native/bundled/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: arcade-native-bundled
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guard existing published preview
+        run: |
+          set -euo pipefail
+          test ! -e Arcade-Android-2.6.1-native-preview.apk
+          test ! -e Arcade-TV-1.2.0-native-preview.apk
+      - uses: actions/checkout@v4
+        with:
+          repository: to-shreds/arcade
+          ref: a4403db92a9cb6b892b02c19d469854d2b477a0e
+          path: phone-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build the same pinned native N64 core for both devices, with 16 KiB ARM64 page alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          git init "$RUNNER_TEMP/core-source"
+          git -C "$RUNNER_TEMP/core-source" remote add origin https://github.com/libretro/mupen64plus-libretro-nx.git
+          git -C "$RUNNER_TEMP/core-source" -c submodule.recurse=false fetch --depth=1 origin 8623e490a8773fcb6c10f424cebbdb0ac44e88ea
+          git -C "$RUNNER_TEMP/core-source" -c submodule.recurse=false checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/core-source" rev-parse HEAD)" = 8623e490a8773fcb6c10f424cebbdb0ac44e88ea
+          cd "$RUNNER_TEMP/core-source"
+          "$ndk/ndk-build" -j4 NDK_PROJECT_PATH="$PWD" APP_BUILD_SCRIPT="$PWD/libretro/jni/Android.mk" NDK_APPLICATION_MK="$PWD/libretro/jni/Application.mk" NDK_OUT="$RUNNER_TEMP/core-obj" NDK_LIBS_OUT="$RUNNER_TEMP/core-libs" APP_ABI="armeabi-v7a arm64-v8a" APP_PLATFORM=android-23 APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true GLES3=1
+          for abi in armeabi-v7a arm64-v8a; do
+            lib="$RUNNER_TEMP/core-libs/$abi/libretro.so"
+            "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h -l "$lib"
+            "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" --dynamic --defined-only "$lib" > "$RUNNER_TEMP/$abi-symbols"
+            grep -q ' retro_run$' "$RUNNER_TEMP/$abi-symbols"
+            grep -q ' retro_load_game$' "$RUNNER_TEMP/$abi-symbols"
+          done
+      - name: Generate two self-contained projects and build both
+        run: |
+          set -euo pipefail
+          python3 .build/arcade-native/bundled/prepare.py phone-source/android-wrapper .build/arcade-tv Arcade-Native-Engine-0.1.0-preview.apk "$RUNNER_TEMP/core-libs" "$RUNNER_TEMP/bundled"
+          cd "$RUNNER_TEMP/bundled"
+          gradle --no-daemon --console=plain :phone:assembleRelease :tv:assembleRelease
+      - name: Sign and verify both real APKs
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/preview.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Arcade Bundled Native Preview'
+          mkdir -p final
+          for variant in phone tv; do
+            if test "$variant" = phone; then name=Arcade-Android-2.6.1-native-preview.apk; else name=Arcade-TV-1.2.0-native-preview.apk; fi
+            "$bt/zipalign" -f -P 16 4 "$RUNNER_TEMP/bundled/$variant/build/outputs/apk/release/$variant-release-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" sign --ks "$RUNNER_TEMP/preview.jks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "final/$name" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" verify --verbose --print-certs "final/$name"
+            "$bt/zipalign" -c -P 16 4 "final/$name"
+            (cd final; sha256sum "$name" > "$name.sha256"; sha256sum -c "$name.sha256")
+          done
+          python3 .build/arcade-native/bundled/verify.py "$bt/aapt" final
+      - name: Upload verified APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arcade-bundled-native-verified
+          path: final/
+          if-no-files-found: error
+      - name: Publish two installers and archive superseded Arcade previews
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cp final/* .
+          archive=archive/arcade-native-previews
+          mkdir -p "$archive"
+          for name in Arcade-Android-2.6.0-native-preview.apk Arcade-TV-1.1.0-native-preview.apk Arcade-Native-Engine-0.1.0-preview.apk Arcade-TV-1.0.0-test.apk; do
+            git mv "$name" "$archive/$name"
+            for suffix in .sha256 .idsig; do
+              if test -f "$name$suffix"; then git mv "$name$suffix" "$archive/$name$suffix"; fi
+            done
+          done
+          git mv Arcade-Native-Engine-0.1.0-preview-core-source.txt "$archive/"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('README.md')
+          s=p.read_text().split('## Arcade native N64 preview')[0]
+          p.write_text(s+'''## Arcade native N64: one install per device
+
+          Refresh APK Shelf. Install only the appropriate APK:
+
+          - [Arcade Android 2.6.1 native preview](Arcade-Android-2.6.1-native-preview.apk), phones and tablets.
+          - [Arcade TV 1.2.0 native preview](Arcade-TV-1.2.0-native-preview.apk), Fire TV.
+
+          Each APK contains the native N64 engine and browser fallback. No separate engine APK, additional installer prompt, or companion app is required. Native local play requires supported ARM hardware and GLES3; existing browser functionality remains available on supported devices. Prior previews have been retained in [the archive](archive/arcade-native-previews), outside the APK Shelf root. These are side-by-side previews with a separate signing identity; keep existing installations and their saves. [Source and build](.build/arcade-native/bundled/).
+
+          ''')
+          PY
+          git add README.md Arcade-Android-2.6.1-native-preview.apk* Arcade-TV-1.2.0-native-preview.apk*
+          git commit -m 'Publish two self-contained Arcade native APKs; archive previous split previews'
+          git pull --rebase origin main
+          git push origin HEAD:main
