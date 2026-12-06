@@ -12,6 +12,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Keep superseded split preview archived
+        run: |
+          test ! -e archive/arcade-native-previews/Arcade-Native-Engine-0.1.0-preview.apk || { echo "Superseded by the one-install APKs; do not recreate."; exit 1; }
       - uses: actions/checkout@v4
         with:
           repository: to-shreds/arcade

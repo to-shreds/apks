@@ -1,3 +1,7 @@
+# Superseding one-install native TV preview
+
+Arcade-TV-1.2.0-native-preview.apk is now the sole current TV download in the APK Shelf root. The bundled native engine does not require a companion. See [.build/arcade-native/HANDOFF.md](../arcade-native/HANDOFF.md). Previous TV test APK is archived at archive/arcade-native-previews and remains immutable. Actual Fire TV and Bluetooth acceptance and durable signing remain open.
+
 # Arcade TV controller test, 2026-12-06
 
 Built and published separate test package app.familyarcade.tv, versionCode 1, versionName 1.0.0. Source at commit 53004e60707e67d7fbc544bbf7c3f04f774c653f; build run https://github.com/to-shreds/apks/actions/runs/47666033894 succeeded, source plus build workflow at 666d79419630433e86b8d3cbf93f766f48430d4e. Published Arcade-TV-1.0.0-test.apk at repository root, 25,153 bytes, SHA-256 777a3cf9c598c5e16d2d099b62627960e3c8144b7c030977a2508cb974e4c95e, git blob ddbee7ba98740c9f7db797f6c0bcf021e504570d. Native PadState tests, compile, APK v1/v2/v3 signatures, package/version, leanback intent and ZIP CRC passed. No emulator or physical Firestick run.
