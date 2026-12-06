@@ -1,0 +1,40 @@
+name: Refresh APK Shelf catalog
+on:
+  push:
+    branches: [main]
+    paths: ['*.apk', 'archive/**/*.apk', '.build/apk-shelf/catalog.py', '.github/workflows/apk-shelf-catalog.yml']
+  release:
+    types: [published, edited, deleted, unpublished]
+  schedule:
+    - cron: '23 */4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk-shelf-catalog
+  cancel-in-progress: false
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Inspect signed APKs
+        run: |
+          set -euo pipefail
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          python3 .build/apk-shelf/catalog.py
+      - name: Verify and publish catalog
+        run: |
+          set -euo pipefail
+          python3 -m json.tool apk-shelf-catalog.json >/dev/null
+          git add apk-shelf-catalog.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh APK Shelf package metadata'
+          git push origin HEAD:main
