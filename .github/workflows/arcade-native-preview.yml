@@ -1,8 +1,5 @@
 name: Arcade native hybrid preview
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/arcade-native-preview.yml', '.build/arcade-native/**']
   workflow_dispatch:
 permissions:
   contents: write

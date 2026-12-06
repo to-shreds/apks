@@ -11,3 +11,7 @@ Use APK Shelf on Fire TV to download APKs from this repository and its [publishe
 Version 1.0.4 adds **Installed apps**, a local list of system and user applications with search, filters, favorites, app info, user-app uninstall through Android's confirmation screen, and a **Hide in Shelf only** option. It also displays reversible ADB disable/enable commands for system apps, but does **not** execute those commands or remove apps from Amazon's home screen. More details: [APK Shelf source and instructions](https://github.com/to-shreds/torbox-web-player/tree/native-updates/native/apk-shelf).
 
 This GitHub repository and its Release assets are public. Only upload APKs you are authorized to distribute.
+
+## Arcade native N64 preview
+
+On each supported Android/Fire TV device, install [Arcade Native Engine 0.1.0](Arcade-Native-Engine-0.1.0-preview.apk) once, then install [Android Arcade 2.6.0 native preview](Arcade-Android-2.6.0-native-preview.apk) on phones/tablets or [Arcade TV 1.1.0 native preview](Arcade-TV-1.1.0-native-preview.apk) on Fire TV. Refresh APK Shelf to see the files. These test-signed apps install separately from older Arcade apps; do not uninstall the originals. Open Emulator City, select an N64 game, and choose Automatic or Native N64. Native mode is for local play, with separate saves; browser remains available. First-device verification is outstanding. [Native source and handoff](.build/arcade-native/HANDOFF.md).

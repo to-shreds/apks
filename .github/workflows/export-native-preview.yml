@@ -1,0 +1,29 @@
+name: Export verified native preview APKs
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/export-native-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact published files
+        run: |
+          sha256sum -c Arcade-Android-2.6.0-native-preview.apk.sha256
+          sha256sum -c Arcade-TV-1.1.0-native-preview.apk.sha256
+          sha256sum -c Arcade-Native-Engine-0.1.0-preview.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arcade-native-preview-verified
+          path: |
+            Arcade-Android-2.6.0-native-preview.apk
+            Arcade-TV-1.1.0-native-preview.apk
+            Arcade-Native-Engine-0.1.0-preview.apk
+            Arcade-Android-2.6.0-native-preview.apk.sha256
+            Arcade-TV-1.1.0-native-preview.apk.sha256
+            Arcade-Native-Engine-0.1.0-preview.apk.sha256
+          if-no-files-found: error
