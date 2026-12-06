@@ -20,8 +20,27 @@ a.secondary{color:#9ad2ff}
 <body><main>
 <h1>APK Shelf</h1>
 <p>Download APK Shelf to your Fire TV device.</p>
-<a class="download" href="https://raw.githubusercontent.com/to-shreds/apks/main/APK-Shelf-1.0.4.apk">Download APK Shelf</a>
-<small>Version 1.0.4 · Android / Fire TV APK</small>
+<a class="download" id="download" href="https://raw.githubusercontent.com/to-shreds/apks/main/APK-Shelf-1.1.1.apk">Download APK Shelf</a>
+<small id="version">Version 1.1.1 · Android / Fire TV APK</small>
 <p>If your browser downloads the file but cannot install it, open this page using the Downloader app from the Amazon Appstore.</p>
 <p><a class="secondary" href="https://github.com/to-shreds/apks">APK library on GitHub</a></p>
-</main></body></html>
+</main>
+<script>
+(async () => {
+  try {
+    const base = "https://raw.githubusercontent.com/to-shreds/apks/main/";
+    const response = await fetch(base + "apk-shelf-catalog.json", {cache:"no-cache"});
+    if (!response.ok) return;
+    const catalog = await response.json();
+    const choices = Object.values(catalog.entries || {}).filter(x =>
+      x.package === "app.apkshelf.firetv" &&
+      x.signer === "fac7d2295ccb67ad1b9c0a8748c271d5eccd829ac0d17bf4ee10e63fb556cb14" &&
+      !x.archive && /^APK-Shelf-[A-Za-z0-9._-]+\.apk$/.test(x.path || "") &&
+      Number.isInteger(x.versionCode) && x.versionCode >= 7
+    ).sort((a,b)=>b.versionCode-a.versionCode);
+    if (!choices.length) return;
+    document.getElementById("download").href = base + encodeURIComponent(choices[0].path);
+    document.getElementById("version").textContent = "Version " + choices[0].versionName + " · Android / Fire TV APK";
+  } catch (_) { /* Keep the verified static fallback. */ }
+})();
+</script></body></html>
