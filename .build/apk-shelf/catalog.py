@@ -37,8 +37,31 @@ def inspect(path, name):
                 abis=re.findall(r"'([^']+)'", abis[1]) if abis else [],
                 signer=",".join(s.lower() for s in signers), sha256=digest, target=target(name))
 
+def product_family(package):
+    # These previously published test builds intentionally have different
+    # package IDs/signing keys. Only the publisher's explicit map can
+    # combine them into one product; install/update checks still use ID + signer.
+    if package in {"app.torboxtv", "app.torboxtv.buffstreams", "app.torboxtv.lanfix", "app.torboxtv.stable"}:
+        return "torbox-tv", "TorBox TV"
+    if package in {"com.familyarcade.platform.hybrid", "com.familyarcade.platform.nativepreview"}:
+        return "arcade-android", "Arcade Android"
+    if package in {"app.familyarcade.tv", "app.familyarcade.tv.hybrid", "app.familyarcade.tv.nativepreview"}:
+        return "arcade-tv", "Arcade TV"
+    return "", ""
+
+def annotate(entries):
+    for item in entries.values():
+        family, title = product_family(item.get("package", ""))
+        if family:
+            item["family"], item["product"] = family, title
+
 def git_metadata(path):
-    return run("git", "log", "-1", "--format=%cI%n%s", "--", path).split("\n", 1)
+    # For an archived rename, follow it back to the last content change,
+    # rather than incorrectly treating the move as a new publication.
+    data = run("git", "log", "--follow", "--diff-filter=AM", "-1", "--format=%cI%n%s", "--", path)
+    if not data:
+        data = run("git", "log", "-1", "--format=%cI%n%s", "--", path)
+    return data.split("\n", 1)
 
 def cache_metadata(old, key, path, name):
     prior = old.get(key)
@@ -81,7 +104,7 @@ def main():
                     if asset["state"] != "uploaded" or not name.lower().endswith(".apk") or not re.fullmatch(r"sha256:[a-f0-9]{64}", checksum):
                         continue
                     key = "release:" + str(asset["id"]) + ":" + checksum[7:]
-                    base = dict(name=name, size=asset["size"], published=asset["created_at"],
+                    base = dict(name=name, size=asset["size"], published=max(asset["created_at"], release.get("published_at") or asset["created_at"]),
                                 notes=(release.get("body") or "")[:2000], archive=False)
                     try:
                         if key in old and old[key].get("package") and old[key].get("signer"):
@@ -107,6 +130,7 @@ def main():
                         failures.append(name)
                         print("Metadata unavailable for", name, type(exc).__name__, flush=True)
                     entries[key] = base
+    annotate(entries)
     OUT.write_text(json.dumps({"schema":1,"entries":entries}, indent=2, sort_keys=True, ensure_ascii=False)+"\n")
     print("Catalog:", len(entries), "entries;", len(failures), "unidentified APKs")
     # Keep an unidentified APK visible rather than hide it or infer a false package.
