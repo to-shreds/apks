@@ -1,0 +1,7 @@
+# Arcade native hybrid preview
+
+Both wrappers use one separately installed Native Engine APK via a bounded read-only ROM URI. The existing browser runtime remains unchanged except for an optional N64 engine selector/launch hook. Native engine can play raw N64 ROMs or single-ROM ZIPs using compiled Mupen64Plus-Next, native OpenGL/audio and up to four gamepads. No cloud key is passed to the engine; ROM bytes come from the existing verified R2/local/cached browser library. Existing browser saves are not overwritten; native SRAM and quick state use a separate ROM-hash directory. Native ROMs and temporary transfer files are bounded. Unsupported systems, 7z and online rooms stay on the existing browser engine.
+
+Build source pinned to the current Android and TV wrappers. Preview packages install side-by-side; they deliberately do not replace the original signed production Android or disposable TV test. The original Android signing identity was not available in the build environment. Native engine has no network permission and no executable downloads. Native engine source is GPL-3.0-or-later; upstream core/source pins recorded in LICENSE-NOTICE.md. Fire OS compatibility and physical performance remain acceptance gates.
+
+Before public publication run wrapper compile, native core and Gradle build, APK package/signature/ABI checks, source checks, and a lawful test ROM device smoke where feasible. Do not label these permanent updates or claim native performance/compatibility without hardware testing. No browser save-state migration or native online netplay yet.

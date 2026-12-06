@@ -1,0 +1,14 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+ namespace 'app.familyarcade.nativeengine'
+ compileSdk 35
+ defaultConfig { applicationId 'app.familyarcade.nativeengine'; minSdk 23; targetSdk 32; versionCode 1; versionName '0.1.0'; ndk { abiFilters 'arm64-v8a','armeabi-v7a' } }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ kotlinOptions { jvmTarget='17' }
+ packaging { jniLibs { useLegacyPackaging=true } }
+}
+dependencies {
+ implementation 'androidx.activity:activity-ktx:1.9.3'
+ implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
+ implementation 'com.github.Swordfish90:LibretroDroid:0.13.2'
+}
