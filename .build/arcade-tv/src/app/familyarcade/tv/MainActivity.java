@@ -18,7 +18,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
  final Handler handler=new Handler(Looper.getMainLooper());
  final Map<Integer,PadState> pads=new LinkedHashMap<>();
  final boolean[] remote=new boolean[4], delivered=new boolean[16];
- WebView web; Cursor cursor; InputManager input; boolean active,retro,probeBusy,touchDown,remoteClick,forceCursor; int mode=AUTO;
+ WebView web; Cursor cursor; InputManager input; boolean active,probeBusy,touchDown,remoteClick,forceCursor; volatile int mode=AUTO; volatile boolean retro;
  float x=-1,y=-1; long downTime, lastProbe; int clickOwner=-1; volatile String snapshot="[]";
  ValueCallback<Uri[]> chooser; AlertDialog menu,diagnostics; TextView diagnosticText;
  final Runnable tick=new Runnable(){public void run(){if(!active)return;step();handler.postDelayed(this,16);}};
@@ -46,15 +46,15 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
   web.loadUrl(HOME);Toast.makeText(this,"D-pad / stick moves pointer. A selects. Fire remote Menu opens controls.",Toast.LENGTH_LONG).show();
  }
  static boolean trusted(String url){try{Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&"to-shreds.github.io".equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443)&&u.getPath()!=null&&u.getPath().startsWith("/arcade/");}catch(Exception e){return false;}}
- private final class PadBridge { @JavascriptInterface public String getPads(){return snapshot;} }
+ private final class PadBridge { @JavascriptInterface public String getPads(){return mode==AUTO&&retro?snapshot:"[]";} }
  // Install only in the Arcade's same-origin documents. No privileged actions are exposed.
  static final String SCRIPT="(function(){if(location.origin!=='https://to-shreds.github.io'||location.pathname.indexOf('/arcade/')!==0)return false;var retro=false;function walk(w,d){if(d>4)return;try{if(w.location.origin!==location.origin||w.location.pathname.indexOf('/arcade/')!==0)return;var r=w.location.pathname.indexOf('/arcade/retro/')===0||w.location.pathname==='/arcade/retro';if(r){retro=true;if(!w.__arcadeTvPadInstalled){var bridge=window.ArcadeTvPads;Object.defineProperty(w.navigator,'getGamepads',{configurable:true,value:function(){try{var src=JSON.parse(bridge.getPads()),out=[null,null,null,null];src.forEach(function(p){p.buttons=p.buttons.map(function(v){return {value:v,pressed:v>.5,touched:v>0};});p.timestamp=w.performance.now();out[p.index]=p;});return out;}catch(e){return [null,null,null,null];}}});w.__arcadeTvPadInstalled=true;}}for(var i=0;i<w.frames.length;i++)walk(w.frames[i],d+1);}catch(e){}}walk(window,0);return retro;})()";
- void probe(){if(probeBusy||web==null||!trusted(web.getUrl()))return;probeBusy=true;web.evaluateJavascript(SCRIPT,result->{probeBusy=false;boolean next="true".equals(result);if(next!=retro){releaseOutputs();retro=next;forceCursor=false;}});}
+ void probe(){if(probeBusy||web==null||!trusted(web.getUrl()))return;probeBusy=true;web.evaluateJavascript(SCRIPT,result->{probeBusy=false;boolean next="true".equals(result);if(next!=retro){reset();retro=next;forceCursor=false;}});}
  boolean gamepad(InputDevice d){return d!=null&&!d.isVirtual()&&((d.getSources()&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||(d.getSources()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK);}
  void scan(){
   Set<Integer> now=new HashSet<>();int[] ids=InputDevice.getDeviceIds();Arrays.sort(ids);
   for(int id:ids){InputDevice d=InputDevice.getDevice(id);if(gamepad(d)){now.add(id);if(!pads.containsKey(id)){int i=0;while(i<4&&used(i))i++;if(i<4)pads.put(id,new PadState(i,d.getName()));}}}
-  boolean removed=pads.keySet().removeIf(id->!now.contains(id));if(removed)releaseOutputs();publish();
+  boolean removed=false;for(Iterator<Integer> it=pads.keySet().iterator();it.hasNext();){if(!now.contains(it.next())){it.remove();removed=true;}}if(removed)releaseOutputs();publish();
  }
  boolean used(int i){for(PadState p:pads.values())if(p.index==i)return true;return false;}
  PadState primary(){PadState p=null;for(PadState v:pads.values())if(p==null||v.index<p.index)p=v;return p;}
@@ -117,7 +117,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
   }return super.dispatchGenericMotionEvent(e);
  }
  void step(){
-  long now=SystemClock.uptimeMillis();if(now-lastProbe>200){lastProbe=now;probe();if(diagnosticText!=null&&diagnostics!=null&&diagnostics.isShowing())renderDiagnostics();}
+  long now=SystemClock.uptimeMillis();if(now-lastProbe>350){lastProbe=now;probe();if(diagnosticText!=null&&diagnostics!=null&&diagnostics.isShowing())renderDiagnostics();}
   if(inDialog()||!hasWindowFocus())return;
   int width=web.getWidth(),height=web.getHeight();if(width<2||height<2)return;if(x<0){x=width/2f;y=height/2f;}
   PadState p=primary();float dx=(remote[3]?1:0)-(remote[2]?1:0),dy=(remote[1]?1:0)-(remote[0]?1:0);
@@ -148,7 +148,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
    else if(i==3)showDiagnostics();else if(i==4){reset();web.reload();}else if(i==5){reset();web.loadUrl(HOME);}else finish();
   }).setNegativeButton("Close",null).create();menu.show();}
  void showDiagnostics(){reset();diagnosticText=new TextView(this);diagnosticText.setTextSize(18);diagnosticText.setPadding(30,20,30,20);
-  diagnostics=new AlertDialog.Builder(this).setTitle("Controller test").setView(diagnosticText).setPositiveButton("Done",null).create();diagnostics.setOnDismissListener(d->{reset();diagnosticText=null;});diagnostics.show();renderDiagnostics();}
+  diagnostics=new AlertDialog.Builder(this).setTitle("Controller test").setView(diagnosticText).setPositiveButton("Done",null).create();diagnostics.setOnDismissListener(d->{reset();diagnosticText=null;});diagnostics.setOnKeyListener((d,key,event)->{if(gamepad(event.getDevice())&&button(key)>=0){updateKey(event);return true;}return false;});diagnostics.show();diagnosticText.setFocusableInTouchMode(true);diagnosticText.requestFocus();diagnosticText.setOnGenericMotionListener((v,event)->dispatchGenericMotionEvent(event));renderDiagnostics();}
  void renderDiagnostics(){if(diagnosticText==null)return;StringBuilder b=new StringBuilder("Pair controllers in Fire TV Settings. Press buttons or move sticks.\n\n");if(pads.isEmpty())b.append("No game controllers detected.");
   for(PadState p:pads.values()){b.append("Controller ").append(p.index+1).append(": ").append(p.name).append("\nButtons: ");String[] names={"A","B","X","Y","L1","R1","L2","R2","Select","Start","L3","R3","Up","Down","Left","Right","Mode"};for(int i=0;i<17;i++)if(p.button(i)>.35)b.append(names[i]).append(' ');b.append("\nSticks: ");for(float v:p.axes)b.append(String.format(Locale.US,"%.2f  ",v));b.append("\n\n");}diagnosticText.setText(b.toString());}
  class Cursor extends View {Paint paint=new Paint(3);Cursor(){super(MainActivity.this);setFocusable(false);setClickable(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}protected void onDraw(Canvas c){if(x<0)return;paint.setStyle(Paint.Style.FILL);paint.setColor(0xAA17243A);c.drawCircle(x,y,13,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3);paint.setColor(0xFFFFFFFF);c.drawCircle(x,y,10,paint);paint.setColor(0xFF40D8BA);c.drawLine(x-16,y,x+16,y,paint);c.drawLine(x,y-16,x,y+16,paint);}}
