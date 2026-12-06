@@ -12,6 +12,12 @@ Version 1.0.4 adds **Installed apps**, a local list of system and user applicati
 
 This GitHub repository and its Release assets are public. Only upload APKs you are authorized to distribute.
 
-## Arcade native N64 preview
+## Arcade native N64: one install per device
 
-On each supported Android/Fire TV device, install [Arcade Native Engine 0.1.0](Arcade-Native-Engine-0.1.0-preview.apk) once, then install [Android Arcade 2.6.0 native preview](Arcade-Android-2.6.0-native-preview.apk) on phones/tablets or [Arcade TV 1.1.0 native preview](Arcade-TV-1.1.0-native-preview.apk) on Fire TV. Refresh APK Shelf to see the files. These test-signed apps install separately from older Arcade apps; do not uninstall the originals. Open Emulator City, select an N64 game, and choose Automatic or Native N64. Native mode is for local play, with separate saves; browser remains available. First-device verification is outstanding. [Native source and handoff](.build/arcade-native/HANDOFF.md).
+Refresh APK Shelf. Install only the appropriate APK:
+
+- [Arcade Android 2.6.1 native preview](Arcade-Android-2.6.1-native-preview.apk), phones and tablets.
+- [Arcade TV 1.2.0 native preview](Arcade-TV-1.2.0-native-preview.apk), Fire TV.
+
+Each APK contains the native N64 engine and browser fallback. No separate engine APK, additional installer prompt, or companion app is required. Native local play requires supported ARM hardware and GLES3; existing browser functionality remains available on supported devices. Prior previews have been retained in [the archive](archive/arcade-native-previews), outside the APK Shelf root. These are side-by-side previews with a separate signing identity; keep existing installations and their saves. [Source and build](.build/arcade-native/bundled/).
+
