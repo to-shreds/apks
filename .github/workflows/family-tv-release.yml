@@ -1,6 +1,9 @@
 name: Family Fire TV signed release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/family-tv-release.yml']
 permissions:
   contents: read
 concurrency:
@@ -83,11 +86,14 @@ jobs:
           fi
           unset SIGNING_BUNDLE SIGNING_KEYSTORE SIGNING_PASSWORD
           test -s "$keydir/family-tv.p12" && test -s "$keydir/password"
+          # apksigner consumes successive lines when password-file paths match.
+          # Separate files give each password reader its own first line.
+          cp "$keydir/password" "$keydir/key-password"
           for name in Family-Party-Hub Science-Simulator; do
             if [[ "$name" = Family-Party-Hub ]]; then pkg=app.familytv.party; else pkg=app.familytv.science; fi
             apk="$name-0.1.0.apk"
             test ! -e "$apk" || { echo "Existing release preserved: $apk"; exit 1; }
-            "$bt/apksigner" sign --ks "$keydir/family-tv.p12" --ks-key-alias family-tv --ks-pass "file:$keydir/password" --key-pass "file:$keydir/password" --out "$apk" "unsigned/$name-0.1.0-unsigned.apk"
+            "$bt/apksigner" sign --ks "$keydir/family-tv.p12" --ks-key-alias family-tv --ks-pass "file:$keydir/password" --key-pass "file:$keydir/key-password" --out "$apk" "unsigned/$name-0.1.0-unsigned.apk"
             "$bt/apksigner" verify --verbose --print-certs "$apk"
             "$bt/aapt" dump badging "$apk" | tee "$keydir/$name-badging.txt"
             grep -F "package: name='$pkg' versionCode='1' versionName='0.1.0'" "$keydir/$name-badging.txt"
