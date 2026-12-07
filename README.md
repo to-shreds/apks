@@ -6,9 +6,9 @@ Use APK Shelf on Fire TV to download APKs from this repository and its [publishe
 - **Larger APKs:** Attach the `.apk` to the published **Apk library** Release (up to 2 GiB per asset).
 - On Fire TV, select **Refresh** in APK Shelf to see newly uploaded files.
 
-**Latest APK Shelf: [1.1.1](APK-Shelf-1.1.1.apk)**. Refresh the existing APK Shelf and select the new APK to install over the previous version. [Direct APK download](https://raw.githubusercontent.com/to-shreds/apks/main/APK-Shelf-1.1.1.apk).
+**Latest APK Shelf: [1.1.2](APK-Shelf-1.1.2.apk)**. Refresh the existing APK Shelf and select the new APK to install over the previous version. [Direct APK download](https://raw.githubusercontent.com/to-shreds/apks/main/APK-Shelf-1.1.2.apk).
 
-Version 1.1.1 adds a compact Apps, Updates and per-app virtual Archive view, publication dates, installed versions, update prompts, optional periodic checks, search, sorting, device compatibility, release details and sequential user-confirmed updates. The prior APKs remain available in the catalog. The original signing certificate is unchanged.
+Version 1.1.2 hides known incompatible APKs behind a separate Incompatible tab and displays bold installation/update states, installed versus available versions, and update-first sorting. It retains the Apps, Updates, virtual Archive, search, publication dates and background update checks from 1.1.1. The original signing certificate is unchanged.
 
 This GitHub repository and its Release assets are public. Only upload APKs you are authorized to distribute.
 
