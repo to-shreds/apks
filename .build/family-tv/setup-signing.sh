@@ -53,11 +53,12 @@ else
     openssl pkcs12 -in "$work/family-tv.p12" -passin "file:$work/pass" -noout
   else
     openssl rand -hex 32 > "$work/pass"
+    cp "$work/pass" "$work/passin"
     openssl req -new -x509 -newkey rsa:3072 -sha256 -days 10000 \
       -subj '/CN=Family Fire TV' -keyout "$work/key.pem" -out "$work/cert.pem" \
       -passout "file:$work/pass" >/dev/null 2>&1
     openssl pkcs12 -export -name family-tv -inkey "$work/key.pem" -in "$work/cert.pem" \
-      -passin "file:$work/pass" -passout "file:$work/pass" -out "$work/family-tv.p12"
+      -passin "file:$work/passin" -passout "file:$work/pass" -out "$work/family-tv.p12"
     openssl pkcs12 -in "$work/family-tv.p12" -passin "file:$work/pass" -noout
     { cat "$work/pass"; base64 < "$work/family-tv.p12" | tr -d '\n'; printf '\n'; } > "$work/bundle"
     (set -o noclobber; cat "$work/bundle" > "$recovery/bundle")
