@@ -1,0 +1,50 @@
+name: Family Fire TV suite verification
+on:
+  push:
+    paths:
+      - '.build/family-tv/**'
+      - '.github/workflows/family-tv.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: family-tv-suite
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Run model checks and compile both independent APKs
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          bash .build/family-tv/build.sh
+      - name: Verify ZIP and launch metadata
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          cd .build/family-tv/build/out
+          for apk in *.apk; do
+            unzip -t "$apk"
+            "$bt/aapt" dump badging "$apk" | grep -q "leanback-launchable-activity"
+            "$bt/zipalign" -c 4 "$apk"
+          done
+          "$bt/aapt" dump badging Family-Party-Hub-0.1.0-unsigned.apk | grep "package: name='app.familytv.party'"
+          "$bt/aapt" dump badging Science-Simulator-0.1.0-unsigned.apk | grep "package: name='app.familytv.science'"
+          sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: family-tv-unsigned-builds
+          path: .build/family-tv/build/out/
