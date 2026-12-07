@@ -59,28 +59,28 @@
       "versionCode": 2026120602,
       "versionName": "2.6.1-native-preview"
     },
-    "blob:Arcade-TV-1.2.2-native-preview.apk:6e6bfc145293a1815e1a5ab72dbb11b448d6d336": {
+    "blob:Arcade-TV-1.2.3-native-preview.apk:3c00757d91b4b58c4feabea12f40ac01f27ff4ad": {
       "abis": [
         "arm64-v8a",
         "armeabi-v7a"
       ],
       "archive": false,
-      "blob": "6e6bfc145293a1815e1a5ab72dbb11b448d6d336",
+      "blob": "3c00757d91b4b58c4feabea12f40ac01f27ff4ad",
       "family": "arcade-tv",
-      "label": "Arcade TV (Native Preview)",
+      "label": "Arcade TV (Cursor Preview)",
       "minSdk": 23,
-      "name": "Arcade-TV-1.2.2-native-preview.apk",
-      "notes": "Publish native Mario Kart graphics and save-thread repair preview",
-      "package": "app.familyarcade.tv.hybridfix",
-      "path": "Arcade-TV-1.2.2-native-preview.apk",
+      "name": "Arcade-TV-1.2.3-native-preview.apk",
+      "notes": "Publish verified Arcade TV universal cursor preview",
+      "package": "app.familyarcade.tv.hybridcursor",
+      "path": "Arcade-TV-1.2.3-native-preview.apk",
       "product": "Arcade TV",
-      "published": "2026-12-06T18:11:27Z",
-      "sha256": "a933e4d619ca6d784afcf9a4b6a622030d33d959427644bda61051f656008b7c",
-      "signer": "24e4dcdf6c62016322c8b14c1f61ff53563ab744179c79950f80ec7b61dc0339",
-      "size": 7102959,
+      "published": "2026-12-07T00:36:39Z",
+      "sha256": "63dc60410305295aa4264633ca0860444b11ec02f9923803e94dc010b6b33994",
+      "signer": "962ac07bb0910ece09cd92c5fa093061caa8b3a1541077a977b1f1088b5886c5",
+      "size": 7107055,
       "target": "tv",
-      "versionCode": 5,
-      "versionName": "1.2.2-native-preview"
+      "versionCode": 6,
+      "versionName": "1.2.3-native-preview"
     },
     "blob:TorBox-TV-0.2.4-test.apk:f5724861c9eb09128859708422e765d720e026e7": {
       "abis": [],
@@ -288,6 +288,29 @@
       "target": "tv",
       "versionCode": 4,
       "versionName": "1.2.1-native-preview"
+    },
+    "blob:archive/arcade-native-previews/Arcade-TV-1.2.2-native-preview.apk:6e6bfc145293a1815e1a5ab72dbb11b448d6d336": {
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ],
+      "archive": true,
+      "blob": "6e6bfc145293a1815e1a5ab72dbb11b448d6d336",
+      "family": "arcade-tv",
+      "label": "Arcade TV (Native Preview)",
+      "minSdk": 23,
+      "name": "Arcade-TV-1.2.2-native-preview.apk",
+      "notes": "Publish native Mario Kart graphics and save-thread repair preview",
+      "package": "app.familyarcade.tv.hybridfix",
+      "path": "archive/arcade-native-previews/Arcade-TV-1.2.2-native-preview.apk",
+      "product": "Arcade TV",
+      "published": "2026-12-06T18:11:27Z",
+      "sha256": "a933e4d619ca6d784afcf9a4b6a622030d33d959427644bda61051f656008b7c",
+      "signer": "24e4dcdf6c62016322c8b14c1f61ff53563ab744179c79950f80ec7b61dc0339",
+      "size": 7102959,
+      "target": "tv",
+      "versionCode": 5,
+      "versionName": "1.2.2-native-preview"
     },
     "release:673616491:7cf64f53028c645b4c78506454dd934afb73a8bf4a48bf1bf29f3793a7ec8ac7": {
       "abis": [
