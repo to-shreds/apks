@@ -59,28 +59,28 @@
       "versionCode": 2026120602,
       "versionName": "2.6.1-native-preview"
     },
-    "blob:Arcade-TV-1.2.1-native-preview.apk:a478aee4a4e7e2a35610b0df5e4bc1c32e37113d": {
+    "blob:Arcade-TV-1.2.2-native-preview.apk:6e6bfc145293a1815e1a5ab72dbb11b448d6d336": {
       "abis": [
         "arm64-v8a",
         "armeabi-v7a"
       ],
       "archive": false,
-      "blob": "a478aee4a4e7e2a35610b0df5e4bc1c32e37113d",
+      "blob": "6e6bfc145293a1815e1a5ab72dbb11b448d6d336",
       "family": "arcade-tv",
       "label": "Arcade TV (Native Preview)",
       "minSdk": 23,
-      "name": "Arcade-TV-1.2.1-native-preview.apk",
-      "notes": "Publish TV D-pad focus and scrolling repair",
-      "package": "app.familyarcade.tv.hybridnav",
-      "path": "Arcade-TV-1.2.1-native-preview.apk",
+      "name": "Arcade-TV-1.2.2-native-preview.apk",
+      "notes": "Publish native Mario Kart graphics and save-thread repair preview",
+      "package": "app.familyarcade.tv.hybridfix",
+      "path": "Arcade-TV-1.2.2-native-preview.apk",
       "product": "Arcade TV",
-      "published": "2026-12-06T17:10:55Z",
-      "sha256": "870decd3f4153cf0984e708a7bcbe26b7a03339dd251615a913fcd0f1aa07a43",
-      "signer": "aef481f3d6485b41b73132b396e1b826374c0f411a7e3ecdd4444ac338a1dbf0",
+      "published": "2026-12-06T18:11:27Z",
+      "sha256": "a933e4d619ca6d784afcf9a4b6a622030d33d959427644bda61051f656008b7c",
+      "signer": "24e4dcdf6c62016322c8b14c1f61ff53563ab744179c79950f80ec7b61dc0339",
       "size": 7102959,
       "target": "tv",
-      "versionCode": 4,
-      "versionName": "1.2.1-native-preview"
+      "versionCode": 5,
+      "versionName": "1.2.2-native-preview"
     },
     "blob:TorBox-TV-0.2.4-test.apk:f5724861c9eb09128859708422e765d720e026e7": {
       "abis": [],
@@ -265,6 +265,29 @@
       "target": "tv",
       "versionCode": 3,
       "versionName": "1.2.0-native-preview"
+    },
+    "blob:archive/arcade-native-previews/Arcade-TV-1.2.1-native-preview.apk:a478aee4a4e7e2a35610b0df5e4bc1c32e37113d": {
+      "abis": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ],
+      "archive": true,
+      "blob": "a478aee4a4e7e2a35610b0df5e4bc1c32e37113d",
+      "family": "arcade-tv",
+      "label": "Arcade TV (Native Preview)",
+      "minSdk": 23,
+      "name": "Arcade-TV-1.2.1-native-preview.apk",
+      "notes": "Publish TV D-pad focus and scrolling repair",
+      "package": "app.familyarcade.tv.hybridnav",
+      "path": "archive/arcade-native-previews/Arcade-TV-1.2.1-native-preview.apk",
+      "product": "Arcade TV",
+      "published": "2026-12-06T17:10:55Z",
+      "sha256": "870decd3f4153cf0984e708a7bcbe26b7a03339dd251615a913fcd0f1aa07a43",
+      "signer": "aef481f3d6485b41b73132b396e1b826374c0f411a7e3ecdd4444ac338a1dbf0",
+      "size": 7102959,
+      "target": "tv",
+      "versionCode": 4,
+      "versionName": "1.2.1-native-preview"
     },
     "release:673616491:7cf64f53028c645b4c78506454dd934afb73a8bf4a48bf1bf29f3793a7ec8ac7": {
       "abis": [
