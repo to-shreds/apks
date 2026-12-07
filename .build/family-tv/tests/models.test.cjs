@@ -1,0 +1,6 @@
+const test=require("node:test"),assert=require("node:assert/strict");require("../assets/models.js");const M=globalThis.FamilyModels;
+test("all four modes produce exactly one correct choice",()=>{for(const mode of ["trivia","math","word","memory"])for(let i=0;i<100;i++){const q=M.question(mode,i%3);assert.equal(q.choices.length,4);assert.equal(new Set(q.choices).size,4);assert.ok(q.correct>=0&&q.correct<4);assert.equal(!!q.preview,mode==="memory");}});
+test("scoring adds one only for matching answers",()=>{const p=[{id:"a",score:3},{id:"b",score:0},{id:"c",score:1}];assert.deepEqual(M.scoreRound(p,{a:2,b:1},{correct:2}).map(x=>x.score),[4,0,1]);assert.equal(p[0].score,3);});
+test("projectile ideal range and height",()=>{const p=M.projectile(20,45);assert.ok(Math.abs(p.range-400/9.81)<1e-8);assert.ok(Math.abs(p.height-100/9.81)<1e-8);assert.ok(p.at(p.duration).y<1e-8);});
+test("ideal circular orbit remains bounded",()=>{let s={x:1,y:0,vx:0,vy:1};for(let i=0;i<4000;i++)s=M.orbitStep(s,1,.002);assert.ok(Math.abs(Math.hypot(s.x,s.y)-1)<.01);});
+test("circuit and buoyancy",()=>{assert.deepEqual(M.circuit(6,3,true),{current:2,power:12});assert.deepEqual(M.circuit(6,3,false),{current:0,power:0});assert.equal(M.buoyancy(500,1000).fraction,.5);assert.equal(M.buoyancy(1100,1000).sinks,true);assert.equal(M.buoyancy(1000,1000).neutral,true);});

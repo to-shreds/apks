@@ -1,0 +1,7 @@
+# Family Fire TV suite
+
+Initial web implementation: reusable TV focus navigation, cursor, diagnostics, and browser-gamepad controls; Family Party Hub with four quiz-style modes, TV players and a planned native same-network phone room; Science Simulator with four mathematically modeled labs, challenge/discovery modes, and local experiment persistence.
+
+Target: Fire TV Stick 4K Plus. Separate package IDs and distribution through existing to-shreds/apks root; do not modify existing Arcade, Emulator City, TorBox TV, APK Shelf identities or saves. Use 1080p-or-lower logical rendering and avoid background animation. No extra paid services or AI calls in the initial offline games.
+
+Current source is an initial development milestone, not a published or hardware-tested APK. Native local room server, Android wrappers, QR dependency, build/signing, browser and Android acceptance are required before release. Further scope: remote play, persistent player stats/profiles and tournaments, drawing/escape room/survey/story games, additional science labs (magnetism, optics, engineering, sound), experiment transfer, optional AI through existing Project Manager, reusable integration with existing TV apps. No false claims of production readiness. Durable private signing required before distributing an updatable stable APK. Canonical readiness: to-shreds/ProjectStatus/projects/family-fire-tv/STATUS.md.
