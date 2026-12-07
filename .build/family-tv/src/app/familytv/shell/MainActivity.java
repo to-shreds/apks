@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
    setContentView(web);web.loadUrl(server.hostUrl());
   }catch(Exception e){TextView error=new TextView(this);error.setText("Could not start the local app. Close it and try again.");error.setTextColor(Color.WHITE);error.setTextSize(22);error.setPadding(40,40,40,40);setContentView(error);}
  }
- private void send(String action){if(ready&&web!=null)web.evaluateJavascript("window.TV&&TV.input('"+action+"')",null);}
+ private void send(String action){if(ready&&web!=null)web.evaluateJavascript("window.TV&&TV.input('"+action+"')","back".equals(action)?value->{if("false".equals(value))new android.app.AlertDialog.Builder(this).setTitle("Exit app?").setMessage("The current phone room will end if you exit.").setNegativeButton("Stay",null).setPositiveButton("Exit",(d,w)->finish()).show();}:null);}
  @Override public boolean dispatchKeyEvent(KeyEvent event){
   String a=null;switch(event.getKeyCode()){
    case KeyEvent.KEYCODE_DPAD_UP:a="up";break;case KeyEvent.KEYCODE_DPAD_DOWN:a="down";break;case KeyEvent.KEYCODE_DPAD_LEFT:a="left";break;case KeyEvent.KEYCODE_DPAD_RIGHT:a="right";break;case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_BUTTON_A:a="ok";break;case KeyEvent.KEYCODE_BUTTON_B:case KeyEvent.KEYCODE_BACK:a="back";break;case KeyEvent.KEYCODE_BUTTON_SELECT:a="cursor";break;
