@@ -8,6 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -58,25 +59,35 @@ jobs:
           path: unsigned
       - name: Sign, verify and publish to APK Shelf
         env:
+          SIGNING_BUNDLE: ${{ secrets.FAMILY_TV_SIGNING_BUNDLE }}
           SIGNING_KEYSTORE: ${{ secrets.FAMILY_TV_KEYSTORE_B64 }}
           SIGNING_PASSWORD: ${{ secrets.FAMILY_TV_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           set +x
-          test -n "$SIGNING_KEYSTORE" && test -n "$SIGNING_PASSWORD" || { echo 'Configure durable release signing in the protected GitHub Actions environment.'; exit 1; }
           sdkmanager 'build-tools;35.0.0'
           bt="$ANDROID_HOME/build-tools/35.0.0"
           keydir="$(mktemp -d)"
           chmod 700 "$keydir"
           trap 'rm -rf "$keydir"' EXIT
           umask 077
-          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$keydir/family-tv.p12"
-          unset SIGNING_KEYSTORE
+          if [[ -n "$SIGNING_BUNDLE" ]]; then
+            printf '%s\n' "$SIGNING_BUNDLE" | head -n 1 > "$keydir/password"
+            printf '%s\n' "$SIGNING_BUNDLE" | tail -n +2 | base64 --decode > "$keydir/family-tv.p12"
+          elif [[ -n "$SIGNING_KEYSTORE" && -n "$SIGNING_PASSWORD" ]]; then
+            printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$keydir/family-tv.p12"
+            printf '%s\n' "$SIGNING_PASSWORD" > "$keydir/password"
+          else
+            echo 'Configure durable release signing in the protected GitHub Actions environment.'
+            exit 1
+          fi
+          unset SIGNING_BUNDLE SIGNING_KEYSTORE SIGNING_PASSWORD
+          test -s "$keydir/family-tv.p12" && test -s "$keydir/password"
           for name in Family-Party-Hub Science-Simulator; do
             if [[ "$name" = Family-Party-Hub ]]; then pkg=app.familytv.party; else pkg=app.familytv.science; fi
             apk="$name-0.1.0.apk"
             test ! -e "$apk" || { echo "Existing release preserved: $apk"; exit 1; }
-            "$bt/apksigner" sign --ks "$keydir/family-tv.p12" --ks-key-alias family-tv --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out "$apk" "unsigned/$name-0.1.0-unsigned.apk"
+            "$bt/apksigner" sign --ks "$keydir/family-tv.p12" --ks-key-alias family-tv --ks-pass "file:$keydir/password" --key-pass "file:$keydir/password" --out "$apk" "unsigned/$name-0.1.0-unsigned.apk"
             "$bt/apksigner" verify --verbose --print-certs "$apk"
             "$bt/aapt" dump badging "$apk" | tee "$keydir/$name-badging.txt"
             grep -F "package: name='$pkg' versionCode='1' versionName='0.1.0'" "$keydir/$name-badging.txt"
@@ -86,7 +97,6 @@ jobs:
             sha256sum "$apk" > "$apk.sha256"
             sha256sum -c "$apk.sha256"
           done
-          unset SIGNING_PASSWORD
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add Family-Party-Hub-0.1.0.apk Family-Party-Hub-0.1.0.apk.sha256 Science-Simulator-0.1.0.apk Science-Simulator-0.1.0.apk.sha256
@@ -101,3 +111,44 @@ jobs:
             Family-Party-Hub-0.1.0.apk.sha256
             Science-Simulator-0.1.0.apk
             Science-Simulator-0.1.0.apk.sha256
+  catalog:
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Verify publication and refresh APK Shelf metadata
+        run: |
+          set -euo pipefail
+          sdkmanager 'build-tools;35.0.0'
+          sha256sum -c Family-Party-Hub-0.1.0.apk.sha256 Science-Simulator-0.1.0.apk.sha256
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            python3 .build/apk-shelf/catalog.py
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          entries = json.loads(Path('apk-shelf-catalog.json').read_text())['entries'].values()
+          for file, package in [('Family-Party-Hub-0.1.0.apk','app.familytv.party'),('Science-Simulator-0.1.0.apk','app.familytv.science')]:
+              assert any(e.get('path') == file and e.get('package') == package and e.get('versionCode') == 1 and e.get('signer') for e in entries), file
+          PY
+            git add apk-shelf-catalog.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m 'Refresh APK Shelf metadata for Family Fire TV releases'
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          exit 1
