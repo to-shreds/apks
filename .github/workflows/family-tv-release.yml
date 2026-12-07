@@ -1,0 +1,103 @@
+name: Family Fire TV signed release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: family-tv-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Build and test exact release source
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          bash .build/family-tv/build.sh
+          bash .build/family-tv/test-browser.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-family-tv
+          path: .build/family-tv/build/out/*.apk
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: family-tv-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-family-tv
+          path: unsigned
+      - name: Sign, verify and publish to APK Shelf
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.FAMILY_TV_KEYSTORE_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.FAMILY_TV_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$SIGNING_KEYSTORE" && test -n "$SIGNING_PASSWORD" || { echo 'Configure durable release signing in the protected GitHub Actions environment.'; exit 1; }
+          sdkmanager 'build-tools;35.0.0'
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keydir="$(mktemp -d)"
+          chmod 700 "$keydir"
+          trap 'rm -rf "$keydir"' EXIT
+          umask 077
+          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$keydir/family-tv.p12"
+          unset SIGNING_KEYSTORE
+          for name in Family-Party-Hub Science-Simulator; do
+            if [[ "$name" = Family-Party-Hub ]]; then pkg=app.familytv.party; else pkg=app.familytv.science; fi
+            apk="$name-0.1.0.apk"
+            test ! -e "$apk" || { echo "Existing release preserved: $apk"; exit 1; }
+            "$bt/apksigner" sign --ks "$keydir/family-tv.p12" --ks-key-alias family-tv --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out "$apk" "unsigned/$name-0.1.0-unsigned.apk"
+            "$bt/apksigner" verify --verbose --print-certs "$apk"
+            "$bt/aapt" dump badging "$apk" | tee "$keydir/$name-badging.txt"
+            grep -F "package: name='$pkg' versionCode='1' versionName='0.1.0'" "$keydir/$name-badging.txt"
+            grep -q 'leanback-launchable-activity' "$keydir/$name-badging.txt"
+            "$bt/zipalign" -c 4 "$apk"
+            unzip -t "$apk"
+            sha256sum "$apk" > "$apk.sha256"
+            sha256sum -c "$apk.sha256"
+          done
+          unset SIGNING_PASSWORD
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add Family-Party-Hub-0.1.0.apk Family-Party-Hub-0.1.0.apk.sha256 Science-Simulator-0.1.0.apk Science-Simulator-0.1.0.apk.sha256
+          git commit -m 'Publish verified Family Fire TV 0.1.0 signed APKs'
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: family-tv-signed-apks
+          path: |
+            Family-Party-Hub-0.1.0.apk
+            Family-Party-Hub-0.1.0.apk.sha256
+            Science-Simulator-0.1.0.apk
+            Science-Simulator-0.1.0.apk.sha256
