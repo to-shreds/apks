@@ -1,0 +1,127 @@
+name: Arcade TV universal cursor preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/arcade-tv-cursor.yml', '.build/arcade-native/tv-cursor/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: arcade-tv-cursor
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: to-shreds/arcade
+          ref: a4403db92a9cb6b892b02c19d469854d2b477a0e
+          path: phone-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Test cursor mode and motion math
+        run: |
+          set -euo pipefail
+          d=.build/arcade-native/tv-cursor
+          javac -d "$RUNNER_TEMP/cursor-tests" "$d/CursorMotion.java" "$d/CursorMotionTest.java"
+          java -cp "$RUNNER_TEMP/cursor-tests" app.familyarcade.tv.CursorMotionTest
+      - name: Build wrapper using exact verified native 1.2.2 core binaries
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          echo 'a933e4d619ca6d784afcf9a4b6a622030d33d959427644bda61051f656008b7c  Arcade-TV-1.2.2-native-preview.apk' | sha256sum -c -
+          test ! -e Arcade-TV-1.2.3-native-preview.apk
+          python3 - <<'PY'
+          import zipfile,pathlib,os
+          with zipfile.ZipFile('Arcade-TV-1.2.2-native-preview.apk') as z:
+              assert z.testzip() is None
+              for abi in ('armeabi-v7a','arm64-v8a'):
+                  p=pathlib.Path(os.environ['RUNNER_TEMP'])/'core-libs'/abi/'libretro.so'
+                  p.parent.mkdir(parents=True)
+                  p.write_bytes(z.read('lib/'+abi+'/libmupen64plus_next_libretro_android.so'))
+          PY
+          python3 .build/arcade-native/bundled/prepare.py phone-source/android-wrapper .build/arcade-tv archive/arcade-native-previews/Arcade-Native-Engine-0.1.0-preview.apk "$RUNNER_TEMP/core-libs" "$RUNNER_TEMP/bundled"
+          python3 .build/arcade-native/tv-navigation/patch.py "$RUNNER_TEMP/bundled"
+          python3 .build/arcade-native/tv-performance/patch-tv.py "$RUNNER_TEMP/bundled"
+          python3 .build/arcade-native/tv-cursor/patch.py "$RUNNER_TEMP/bundled"
+          cd "$RUNNER_TEMP/bundled"
+          gradle --no-daemon --console=plain :tv:assembleRelease
+      - name: Sign and verify candidate
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Arcade TV Cursor Preview"
+          mkdir final
+          name=Arcade-TV-1.2.3-native-preview.apk
+          "$bt/zipalign" -f -P 16 4 "$RUNNER_TEMP/bundled/tv/build/outputs/apk/release/tv-release-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/test.jks" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "final/$name" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" verify --verbose --print-certs "final/$name"
+          "$bt/zipalign" -c -P 16 4 "final/$name"
+          "$bt/aapt" dump badging "final/$name" | tee "$RUNNER_TEMP/badging"
+          grep -q "package: name='app.familyarcade.tv.hybridcursor' versionCode='6'" "$RUNNER_TEMP/badging"
+          grep -q "leanback-launchable-activity" "$RUNNER_TEMP/badging"
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('Arcade-TV-1.2.2-native-preview.apk') as old,zipfile.ZipFile('final/Arcade-TV-1.2.3-native-preview.apk') as new:
+              assert new.testzip() is None
+              assert set(n for n in new.namelist() if n.startswith('lib/') and n.endswith('.so'))==set(n for n in old.namelist() if n.startswith('lib/') and n.endswith('.so'))
+              for n in old.namelist():
+                  if n.startswith('lib/') and n.endswith('.so'):
+                      assert new.read(n)==old.read(n), n
+              assert new.read('assets/tv-nav.js')==old.read('assets/tv-nav.js')
+              assert not any(n.endswith('.apk') for n in new.namelist())
+              assert any(b'CursorMotion' in new.read(n) for n in new.namelist() if n.endswith('.dex'))
+          print('PASS unchanged native emulator and focus-navigation asset; cursor class bundled')
+          PY
+          (cd final; sha256sum "$name" > "$name.sha256"; sha256sum -c "$name.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Arcade-TV-cursor-verified
+          path: final/
+          if-no-files-found: error
+      - name: Publish verified preview and current APK Shelf catalog
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git pull --ff-only origin main
+          test ! -e Arcade-TV-1.2.3-native-preview.apk
+          echo 'a933e4d619ca6d784afcf9a4b6a622030d33d959427644bda61051f656008b7c  Arcade-TV-1.2.2-native-preview.apk' | sha256sum -c -
+          cp final/* .
+          git mv Arcade-TV-1.2.2-native-preview.apk archive/arcade-native-previews/
+          git mv Arcade-TV-1.2.2-native-preview.apk.sha256 archive/arcade-native-previews/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('README.md')
+          s=p.read_text().replace('Arcade TV 1.2.2 native preview','Arcade TV 1.2.3 cursor preview').replace('Arcade-TV-1.2.2-native-preview.apk','Arcade-TV-1.2.3-native-preview.apk')
+          p.write_text(s)
+          PY
+          git add Arcade-TV-1.2.3-native-preview.apk* README.md
+          git commit -m 'Publish verified Arcade TV universal cursor preview'
+          python3 .build/apk-shelf/catalog.py
+          python3 - <<'PY'
+          import json
+          entries=json.load(open('apk-shelf-catalog.json'))['entries'].values()
+          active=[e for e in entries if not e.get('archive') and e.get('name')=='Arcade-TV-1.2.3-native-preview.apk']
+          assert len(active)==1 and active[0]['package']=='app.familyarcade.tv.hybridcursor' and active[0]['family']=='arcade-tv'
+          PY
+          git add apk-shelf-catalog.json
+          git commit -m 'Refresh APK Shelf catalog for cursor preview'
+          git push origin HEAD:main

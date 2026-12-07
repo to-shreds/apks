@@ -45,7 +45,7 @@ def product_family(package):
         return "torbox-tv", "TorBox TV"
     if package in {"com.familyarcade.platform.hybrid", "com.familyarcade.platform.nativepreview"}:
         return "arcade-android", "Arcade Android"
-    if package in {"app.familyarcade.tv", "app.familyarcade.tv.hybrid", "app.familyarcade.tv.nativepreview", "app.familyarcade.tv.hybridnav"}:
+    if package in {"app.familyarcade.tv", "app.familyarcade.tv.hybrid", "app.familyarcade.tv.nativepreview", "app.familyarcade.tv.hybridnav", "app.familyarcade.tv.hybridfix", "app.familyarcade.tv.hybridcursor"}:
         return "arcade-tv", "Arcade TV"
     return "", ""
 
