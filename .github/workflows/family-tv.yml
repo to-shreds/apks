@@ -31,6 +31,8 @@ jobs:
         run: |
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           bash .build/family-tv/build.sh
+      - name: Test actual local room server and both browser interfaces
+        run: bash .build/family-tv/test-browser.sh
       - name: Verify ZIP and launch metadata
         run: |
           set -euo pipefail
